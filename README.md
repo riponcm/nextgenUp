@@ -16,6 +16,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-00b894?style=for-the-badge" alt="MIT license"></a>
   <a href="https://github.com/riponcm/nextgenUp/actions/workflows/desktop.yml"><img src="https://img.shields.io/github/actions/workflow/status/riponcm/nextgenUp/desktop.yml?style=for-the-badge&label=Build" alt="Build status"></a>
   <a href="https://github.com/riponcm/nextgenUp/stargazers"><img src="https://img.shields.io/github/stars/riponcm/nextgenUp?style=for-the-badge&color=fdcb6e&label=Stars" alt="GitHub stars"></a>
+  <a href="https://discord.com/invite/sPc55HFsJ5"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the NextGenUp community on Discord"></a>
 </p>
 
 **NextGenUp** is a free, open-source **AI photo, audio, and video studio**: upscale images to 8K and videos to 4K, **remove backgrounds**, **erase unwanted objects**, **denoise and deblur photos**, **colorize old black-and-white pictures**, **split songs into vocals and instrumental**, **remove background noise from recordings**, **master tracks with one click**, **compress videos to a target size**, and **remove music or noise from a video's audio** — using Real-ESRGAN, BiRefNet, LaMa, SCUNet, NAFNet, DDColor, GFPGAN, MDX-Net, and DeepFilterNet, entirely on your own machine. A free alternative to **Topaz Gigapixel AI**, **Topaz Video AI**, **remove.bg**, **Magic Eraser**, **lalal.ai / Moises**, **Adobe Podcast Enhance**, and **LANDR** with no cloud, no subscription, no watermarks, and no upload of your files to anyone's server.
@@ -29,7 +30,7 @@ A [matily.org](https://matily.org) product. Free and open source under the MIT l
   <a href="https://github.com/riponcm/nextgenUp/releases/latest/download/NextGenUp-Linux.AppImage"><img src="assets/buttons/get-linux.svg" alt="Download NextGenUp for Linux x64 (AppImage)" width="200" height="53" /></a>
 </p>
 
-<p align="center"><sub>Free, no account, no watermark · Not sure which Mac? Apple menu → About This Mac · <a href="https://github.com/riponcm/nextgenUp/releases/latest">Release notes</a> · <a href="#download">Install notes</a></sub></p>
+<p align="center"><sub>Free, no account, no watermark · Not sure which Mac? Apple menu → About This Mac · <a href="https://github.com/riponcm/nextgenUp/releases/latest">Release notes</a> · <a href="#download">Install notes</a> · <a href="https://discord.com/invite/sPc55HFsJ5">Help on Discord</a></sub></p>
 
 ## Why NextGenUp
 
@@ -374,6 +375,8 @@ Upscayl upscales images only; Video2X handles video but is more technical to set
 ## Support the project
 
 If NextGenUp is useful to you, please [star the repository](https://github.com/riponcm/nextgenUp) — it is the simplest way to help other people discover a free alternative to paid upscalers. Sharing the project with anyone who works with old photos, AI-generated media, or low-resolution video helps just as much. Issues and pull requests are welcome.
+
+Questions, ideas, or a before/after you want to show? [Join our Discord](https://discord.com/invite/sPc55HFsJ5) to chat with the team and other users.
 
 ## Acknowledgements
 
