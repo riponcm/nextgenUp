@@ -7,7 +7,7 @@ file. This step leaves only the installers people should click, named
 after the computer they are for, and keeps auto-update working:
 
 - installers are renamed (renaming keeps their download counts)
-- macOS .app.tar.gz updater bundles and the .deb move to the permanent
+- macOS .app.tar.gz updater bundles move to the permanent
   `updater-packages` pre-release (never shown as "latest")
 - .sig files are deleted: their signatures are already inside latest.json
 - latest.json is rewritten to point at the final locations
@@ -34,8 +34,11 @@ RENAME = [
     ("x64.dmg", "NextGenUp-Mac-Intel.dmg"),
     (".AppImage", "NextGenUp-Linux.AppImage"),
     (".rpm", "NextGenUp-Linux_Fedora-RedHat.rpm"),
+    # Shown on the release page (issue #19 asked for it); the auto-updater
+    # of deb installs follows the rename through latest.json.
+    (".deb", "NextGenUp-Linux_Debian-Ubuntu-Mint.deb"),
 ]
-MOVE_SUFFIXES = (".app.tar.gz", ".deb")
+MOVE_SUFFIXES = (".app.tar.gz",)
 
 
 def gh(*args, stdin=None):
@@ -153,7 +156,9 @@ def main(tag, dry_run=False):
             f"| **Windows** 10 / 11 | [NextGenUp-Windows-Setup.exe]({DL}{tag}/NextGenUp-Windows-Setup.exe) |\n"
             f"| **Mac** with Apple Silicon (M1, M2, M3, M4) | [NextGenUp-Mac-AppleSilicon.dmg]({DL}{tag}/NextGenUp-Mac-AppleSilicon.dmg) |\n"
             f"| **Mac** with Intel (2019 and earlier) | [NextGenUp-Mac-Intel.dmg]({DL}{tag}/NextGenUp-Mac-Intel.dmg) |\n"
-            f"| **Linux** | [NextGenUp-Linux.AppImage]({DL}{tag}/NextGenUp-Linux.AppImage) |\n\n"
+            f"| **Linux** (any distribution) | [NextGenUp-Linux.AppImage]({DL}{tag}/NextGenUp-Linux.AppImage) |\n"
+            f"| **Linux** Debian, Ubuntu, Mint | [NextGenUp-Linux_Debian-Ubuntu-Mint.deb]({DL}{tag}/NextGenUp-Linux_Debian-Ubuntu-Mint.deb) |\n"
+            f"| **Linux** Fedora, Red Hat | [NextGenUp-Linux_Fedora-RedHat.rpm]({DL}{tag}/NextGenUp-Linux_Fedora-RedHat.rpm) |\n\n"
         )
         gh("release", "edit", tag, "--repo", REPO, "--notes-file", "-", stdin=table + body)
     print("done")
