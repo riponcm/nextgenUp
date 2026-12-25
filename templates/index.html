@@ -1075,126 +1075,95 @@
                                 </svg>
                             </div>
                             <h3>Drop a track here</h3>
-                            <p>one-click automatic mastering, right in this window</p>
-                            <span class="dropzone-hint">Measures the track, decides every setting, explains each choice</span>
+                            <p>choose a style, turn the knobs, hear it change while it plays</p>
+                            <span class="dropzone-hint">Everything happens on this computer. Nothing is uploaded.</span>
                         </div>
                     </div>
                 </section>
 
-                <section id="master-app-section" class="hidden">
-                    <div class="audio-file-card">
-                        <div>
+                <section id="master-app-section" class="hidden mst">
+                    <div class="mst-head">
+                        <div class="mst-file">
                             <h3 id="master-file-name">track.wav</h3>
-                            <p class="batch-sub" id="master-file-info"></p>
+                            <p id="master-file-info"></p>
                         </div>
-                        <button class="upscale-btn" id="master-start-btn" disabled>
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polygon points="5 3 19 12 5 21 5 3"/>
-                            </svg>
-                            Master Track
-                        </button>
+                        <button class="new-video-btn" id="master-new-btn">Open another track</button>
+                        <button class="mst-save" id="master-save"><span>Save master</span></button>
                     </div>
 
-                    <div class="master-panel hidden" id="master-measured">
-                        <h4>Measured</h4>
-                        <table class="kv-table" id="master-measured-table"></table>
-                        <h4 class="mt">Spectral balance</h4>
-                        <div class="bars" id="master-bars-before"></div>
-                        <div class="barlabels" id="master-barlabels-before"></div>
-                        <p class="master-warn hidden" id="master-hot"></p>
-                    </div>
-
-                    <div class="master-panel hidden" id="master-tuning">
-                        <div class="tuning-head">
-                            <h4>Tuning</h4>
-                            <span class="batch-sub">Starts at the values chosen from the analysis. Adjust, master again, and A/B each version.</span>
-                            <button class="new-video-btn tuning-reset" id="master-reset-tuning">Reset to auto</button>
+                    <div class="mst-body">
+                        <div class="mst-style">
+                            <div class="mst-seg" id="master-styles" role="group" aria-label="Style">
+                                <button data-style="natural">Natural</button>
+                                <button data-style="balanced">Balanced</button>
+                                <button data-style="loud">Loud</button>
+                            </div>
+                            <p id="master-style-text"></p>
+                            <button class="mst-link hidden" id="master-reset">Undo my changes</button>
                         </div>
-                        <div class="tuning-grid">
-                            <label class="tune">
-                                <span class="tune-name">Tone target</span>
-                                <select id="tune-curve" class="batch-select">
-                                    <option value="neutral">Neutral</option>
-                                    <option value="bassFwd">Bass-forward</option>
-                                    <option value="acoustic">Open / acoustic</option>
-                                    <option value="warm">Warm</option>
-                                </select>
-                            </label>
-                            <label class="tune">
-                                <span class="tune-name">Tone correction <b id="tune-eq-val">60%</b></span>
-                                <input type="range" id="tune-eq" min="0" max="100" step="5" value="60">
-                                <span class="tune-hint">0% keeps your original balance</span>
-                            </label>
-                            <label class="tune">
-                                <span class="tune-name">Bass <b id="tune-bass-val">+0.6 dB</b></span>
-                                <input type="range" id="tune-bass" min="-4" max="4" step="0.5" value="0.6">
-                                <span class="tune-hint">low shelf at 70 Hz</span>
-                            </label>
-                            <label class="tune">
-                                <span class="tune-name">Treble / air <b id="tune-treble-val">+1.0 dB</b></span>
-                                <input type="range" id="tune-treble" min="-4" max="4" step="0.5" value="1">
-                                <span class="tune-hint">high shelf at 9 kHz &mdash; lower it if the result hisses</span>
-                            </label>
-                            <label class="tune">
-                                <span class="tune-name">De-hiss (de-ess) <b id="tune-deess-val">0.0 dB</b></span>
-                                <input type="range" id="tune-deess" min="0" max="8" step="0.5" value="0">
-                                <span class="tune-hint">tames sharp "s" and hiss around 5&ndash;9 kHz</span>
-                            </label>
-                            <label class="tune">
-                                <span class="tune-name">Loudness target <b id="tune-lufs-val">-14 LUFS</b></span>
-                                <input type="range" id="tune-lufs" min="-18" max="-8" step="1" value="-14">
-                                <span class="tune-hint">-16 Apple Music &middot; -14 Spotify / YouTube &middot; -10 club-loud</span>
-                            </label>
-                            <label class="tune">
-                                <span class="tune-name">Stereo width <b id="tune-width-val">&times;1.15</b></span>
-                                <input type="range" id="tune-width" min="1" max="1.5" step="0.05" value="1.15">
-                                <span class="tune-hint">&times;1.00 leaves the stereo image untouched</span>
-                            </label>
-                        </div>
-                    </div>
 
-                    <div id="master-progress-section" class="progress-section hidden">
-                        <div class="progress-header">
-                            <span id="master-progress-message">Processing...</span>
-                            <span id="master-progress-percent">0%</span>
-                        </div>
-                        <div class="progress-track"><div class="progress-fill" id="master-progress-fill"></div></div>
-                    </div>
-
-                    <div id="master-results" class="hidden">
-                        <div class="master-panel">
-                            <h4>What it heard, and what it decided</h4>
-                            <div class="reasons" id="master-why-list"></div>
-                            <table class="kv-table" id="master-plan-table"></table>
-                            <h4 class="mt">Before vs after</h4>
-                            <table class="kv-table" id="master-delta-table"></table>
-                            <h4 class="mt">Spectral balance after</h4>
-                            <div class="bars" id="master-bars-after"></div>
-                            <div class="barlabels" id="master-barlabels-after"></div>
-                            <canvas id="master-wave" class="master-wave"></canvas>
-                            <div class="transport">
-                                <button class="upscale-btn transport-btn" id="master-play">Play</button>
-                                <div class="ab">
-                                    <button id="master-ab-a">A &middot; Original</button>
-                                    <button id="master-ab-b" class="on">B &middot; Mastered</button>
+                        <div class="mst-screen">
+                            <div class="mst-picture">
+                                <canvas id="master-spectrum" role="img" aria-label="Moving picture of the sound from bass to treble, original against master"></canvas>
+                                <div class="mst-legend">
+                                    <span class="is-original">Original</span>
+                                    <span class="is-master">Master</span>
+                                    <span class="is-cut">Turned down by Smooth</span>
                                 </div>
-                                <label class="face-toggle"><input type="checkbox" id="master-matched" checked> loudness-matched</label>
-                                <span class="master-time" id="master-time">0:00 / 0:00</span>
                             </div>
-                            <p class="master-note" id="master-note"></p>
-                            <div class="master-actions">
-                                <button class="download-btn" id="master-save">Download 24-bit WAV</button>
+                            <div class="mst-meters">
+                                <div class="meter">
+                                    <span>Loudness, LUFS</span><b id="meter-lufs">&ndash;</b>
+                                    <div class="meter-track"><i id="meter-lufs-bar"></i><u id="meter-lufs-goal" title="Your target"></u></div>
+                                </div>
+                                <div class="meter">
+                                    <span>Highest peak</span><b id="meter-peak">&ndash;</b>
+                                    <div class="meter-track"><i id="meter-peak-bar"></i></div>
+                                </div>
+                                <div class="meter is-cut">
+                                    <span>Limiter</span><b id="meter-limit">&ndash;</b>
+                                    <div class="meter-track"><i id="meter-limit-bar"></i></div>
+                                </div>
                             </div>
+                        </div>
+
+                        <div class="mst-transport">
+                            <button class="mst-play" id="master-play" aria-label="Play">
+                                <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
+                                <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg>
+                            </button>
+                            <canvas id="master-wave" role="slider" tabindex="0" aria-label="Position in the song" aria-valuemin="0"></canvas>
+                            <span class="mst-time" id="master-time">0:00 / 0:00</span>
+                        </div>
+                        <div class="mst-listen">
+                            <div class="mst-seg" id="master-listen" role="group" aria-label="Listen to">
+                                <button data-listen="1">Original</button>
+                                <button data-listen="0">Master</button>
+                                <button data-listen="2" title="Hear only the sharp sound that Smooth takes away">Only what Smooth removes</button>
+                            </div>
+                            <label class="mst-check"><input type="checkbox" id="master-matched" checked> Play both equally loud</label>
+                        </div>
+
+                        <div class="mst-knobs" id="master-knobs"></div>
+
+                        <div class="mst-foot">
+                            <div>
+                                <h4>What it does to this song</h4>
+                                <ul class="mst-notes" id="master-notes"></ul>
+                            </div>
+                            <details class="mst-fine">
+                                <summary>Fine tuning</summary>
+                                <label class="mst-check"><input type="checkbox" id="fine-auto" checked> Correct the tone when it is outside the healthy range</label>
+                                <label class="tune"><span class="tune-name">Bass <b id="fine-bass-val"></b></span><input type="range" id="fine-bass" min="-4" max="4" step="0.5"></label>
+                                <label class="tune"><span class="tune-name">Treble <b id="fine-treble-val"></b></span><input type="range" id="fine-treble" min="-4" max="4" step="0.5"></label>
+                                <label class="tune"><span class="tune-name">Stereo width <b id="fine-width-val"></b></span><input type="range" id="fine-width" min="60" max="140" step="5"></label>
+                            </details>
                         </div>
                     </div>
 
-                    <div class="new-video-row hidden" id="master-new-row">
-                        <button class="new-video-btn" id="master-new-btn">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-                            </svg>
-                            Upload New Track
-                        </button>
+                    <div class="master-panel hidden" id="master-report">
+                        <h4>Your master</h4>
+                        <table class="mst-table" id="master-report-table"></table>
                     </div>
                 </section>
             </main>
@@ -1736,6 +1705,8 @@
     <script src="/static/js/tools-app.js"></script>
     <script src="/static/js/vendor/remaster-lib.js"></script>
     <script src="/static/js/audio-app.js"></script>
+    <script src="/static/js/mastering-engine.js"></script>
+    <script src="/static/js/mastering-app.js"></script>
     <script src="/static/js/vtools-app.js"></script>
     <script src="/static/js/storage-app.js"></script>
 </body>

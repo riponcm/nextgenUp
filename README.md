@@ -134,7 +134,7 @@ codesign --force --deep --sign - /Applications/NextGenUp.app
 </p>
 
 <p align="center">
-  <img src="assets/screens/mastering.png" alt="One-click mastering: measured loudness, decisions, before vs after, waveform and loudness-matched A/B player" width="860">
+  <img src="assets/screens/mastering.png" alt="Mastering: live spectrum of the original and the master, loudness meters, and four knobs for Tone, Smooth, Punch and Loudness" width="860">
 </p>
 
 <p align="center">
@@ -168,7 +168,7 @@ codesign --force --deep --sign - /Applications/NextGenUp.app
 | Old Photo Restore | DDColor colorizes black-and-white photos; combine with face restoration and detail enhancement in one pass |
 | Vocal Remover | MDX-Net (Kim Vocal 2) splits any song into vocals and instrumental — karaoke tracks, acapellas, samples — with per-stem preview and zip export |
 | Noise Remover (audio) | DeepFilterNet3 speech enhancement, the same engine as the official DeepFilterNet — podcasts, voice memos, interviews |
-| Mastering | One-click automatic mastering that measures the track and explains every decision, plus a tuning panel (tone, bass, treble, de-hiss, loudness, width) and a loudness-matched A/B player — entirely in your browser |
+| Mastering | Pick a style (Natural, Balanced, Loud) and it is mastered. Four knobs — Tone, Smooth, Punch, Loudness — change the sound while it plays, with a live spectrum, meters, and an equally loud Original/Master switch. Smooth softens harsh highs only at the moments they happen |
 | Tag Editor | View, strip, or replace MP3/WAV metadata losslessly; the audio is verified bit-for-bit identical |
 | Video upscaling | Basic (FFmpeg Lanczos + CAS sharpening) and Pro (Real-ESRGAN, frame by frame), single or bulk |
 | Video Tools | Remove noise, music, or voice from a video's audio track (picture untouched), compress to a target size (Discord, email, WhatsApp presets), make GIFs |
@@ -197,7 +197,7 @@ codesign --force --deep --sign - /Applications/NextGenUp.app
    | Old Photo Restore | Colorize black-and-white photos, restore faces, and enhance detail in one pass |
    | Vocal Remover | Split a song into vocals and instrumental (karaoke / acapella) |
    | Noise Remover | Clean background noise out of speech recordings |
-   | Mastering | One-click master with measurement, explanations, tuning, and A/B comparison |
+   | Mastering | Choose a style, turn the knobs while the song plays, compare with the original, save a 24-bit WAV |
    | Tag Editor | Strip or rewrite MP3/WAV tags without touching the audio |
    | Video Upscale 4K | Basic (fast FFmpeg) or Pro (frame-by-frame AI) — drop several videos for a batch queue |
    | Video Tools | Remove noise / music / voice from the audio, compress to a size, or make a GIF |
@@ -271,9 +271,10 @@ static/js/app.js           Video controller (single + batch), navigation, About 
 static/js/image-app.js     Image upscale controller: modes, batch, compare slider
 static/js/bg-app.js        Background remover controller
 static/js/tools-app.js     Denoise/deblur, Magic Eraser, and Old Photo Restore controllers
-static/js/audio-app.js     Vocal Remover, Noise Remover, Mastering, Tag Editor controllers
+static/js/audio-app.js     Vocal Remover, Noise Remover, Tag Editor controllers
+static/js/mastering-*.js   Mastering: engine, screen, live audio, background worker
 static/js/vtools-app.js    Video Tools controller
-static/js/vendor/          ReMaster mastering + tag-surgery core (worker bundle)
+static/js/vendor/          ReMaster tag-surgery core and WAV writer
 static/js/pro-worker.js    ONNX inference worker (tiling, WebGPU/WASM)
 src-tauri/                 Desktop shell (Tauri 2): sidecar, auto-updater
 nextgenup-server.spec      PyInstaller build for the bundled server
@@ -334,7 +335,7 @@ Yes. NextGenUp's Vocal Remover uses MDX-Net (Kim Vocal 2), one of the best-rated
 Open Noise Remover and drop the file. NextGenUp runs DeepFilterNet3, the same speech-enhancement engine as the official DeepFilterNet project (its output is numerically identical), so hiss, fan noise, traffic, and room tone are removed while the voice stays natural. Video Tools does the same for a video's audio track without re-encoding the picture.
 
 **Can NextGenUp master a song automatically?**
-Yes. Mastering measures the track (loudness, true peak, dynamics, spectral balance, stereo width), decides every setting from what it hears, explains each decision in plain language, and lets you A/B the result loudness-matched against the original. A tuning panel exposes tone target, correction strength, bass, treble, de-hiss, loudness target, and stereo width, so you can nudge the automatic master to taste. It runs entirely in the app window; nothing is uploaded. Output is 24-bit WAV.
+Yes. Drop a song in, pick Natural, Balanced or Loud, and save. The engine leaves the tone alone when it is already in a healthy range, softens harsh highs only when they happen, adds gentle compression, and reaches the loudness target through a true-peak limiter that stays at or below -1 dB. At the end it compares the result with your original at equal loudness and pulls the highs back if they came out more than 1 dB harsher. Tone, Smooth, Punch and Loudness knobs change the sound live while it plays, and "Only what Smooth removes" lets you hear exactly what is taken out. It runs entirely in the app window; nothing is uploaded. Output is 24-bit WAV.
 
 **How do I remove music from a video but keep the voice?**
 Video Tools → Remove Music. The audio track is separated with MDX-Net, the voice stem is kept, and it is remuxed with the original video stream — the picture is copied, not re-encoded. Remove Voice does the opposite (a karaoke video), and Remove Noise cleans the speech.
@@ -392,7 +393,7 @@ NextGenUp stands on excellent open work:
 - [YuNet](https://github.com/opencv/opencv_zoo) (OpenCV Zoo) — face detection
 - [MDX-Net / Kim Vocal 2](https://github.com/Anjok07/ultimatevocalremovergui) (KimberleyJensen, UVR community) — vocal separation
 - [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) (Hendrik Schröter et al.) — speech noise removal
-- [ReMaster](https://github.com/riponcm/ReMaster-Pro) (Matily) — mastering chain and lossless tag surgery
+- [ReMaster](https://github.com/riponcm/ReMaster-Pro) (Matily) — lossless tag surgery and WAV export
 - [FFmpeg](https://ffmpeg.org) — video processing (bundled builds are GPL; FFmpeg keeps its own license)
 - [ONNX Runtime](https://onnxruntime.ai) — AI inference on server and in the browser
 - [Tauri](https://tauri.app) — desktop shell

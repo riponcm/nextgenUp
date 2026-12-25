@@ -1,8 +1,8 @@
 /**
  * NextGenUp — Audio tools controllers:
  *   Vocal Remover (MDX-Net on the server), Noise Remover (DeepFilterNet3),
- *   Mastering + Tag Editor (ReMaster core, entirely in this window via
- *   the vendored worker — nothing is uploaded).
+ *   Tag Editor (ReMaster core, entirely in this window via the vendored
+ *   worker — nothing is uploaded). Mastering is in mastering-app.js.
  */
 (function () {
     'use strict';
@@ -416,25 +416,15 @@
         }
     }
 
-    // ========================= MASTERING (in-browser, ReMaster core) =========================
+    // ========================= TAG EDITOR (in-browser, ReMaster core) =========================
 
-    const BAND_LABELS = ['20', '60', '150', '400', '1k', '2.5k', '6k', '12k'];
-    const master = {
-        file: null, worker: null, nextId: 1, audio: null, analysis: null,
-        autoPlan: null, result: null, resultBlob: null, processing: false,
-        player: null, raf: 0, envA: null, envB: null,
-    };
-    const CURVE_KEYS = { 'neutral': 'neutral', 'bass-forward': 'bassFwd', 'open / acoustic': 'acoustic', 'warm': 'warm' };
-
-    function masterWorker() {
-        if (!master.worker) master.worker = new Worker('/static/js/vendor/remaster-worker.js');
-        return master.worker;
-    }
+    const tagWorker = { worker: null, nextId: 1 };
 
     function workerCall(kind, payload, onProgress) {
         return new Promise((resolve, reject) => {
-            const id = master.nextId++;
-            const w = masterWorker();
+            const id = tagWorker.nextId++;
+            if (!tagWorker.worker) tagWorker.worker = new Worker('/static/js/vendor/remaster-worker.js');
+            const w = tagWorker.worker;
             const handler = (e) => {
                 const m = e.data;
                 if (m.id !== id) return;
@@ -450,302 +440,6 @@
 
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const kv = (k, v) => `<tr><td>${k}</td><td class="num">${v}</td></tr>`;
-    const dbfs = (v) => (v <= 0 ? '-inf' : (20 * Math.log10(v)).toFixed(1));
-    const fmt1 = (n) => (n >= 0 ? '+' : '') + n.toFixed(1);
-    const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-
-    function deltaCell(before, after, unit, betterUp) {
-        const d = after - before;
-        const cls = Math.abs(d) < 0.05 ? '' : (d > 0) === betterUp ? 'up' : 'down';
-        return `${before.toFixed(1)}${unit} → <b>${after.toFixed(1)}${unit}</b> <span class="delta ${cls}">(${fmt1(d)})</span>`;
-    }
-
-    function barChart(barsEl, labelsEl, bands) {
-        const finite = bands.filter(Number.isFinite);
-        const max = finite.length ? Math.max(...finite) : 0;
-        barsEl.innerHTML = bands.map((v) => {
-            const rel = Number.isFinite(v) ? Math.max(0, Math.min(1, (v - max + 48) / 48)) : 0;
-            return `<i style="height:${(rel * 100).toFixed(1)}%"></i>`;
-        }).join('');
-        labelsEl.innerHTML = BAND_LABELS.map((l) => `<span>${l}</span>`).join('');
-    }
-
-    function initMaster() {
-        bindDropzone('#master-dropzone', '#master-file-input', masterLoad);
-        $('#master-start-btn').addEventListener('click', masterStart);
-        $('#master-new-btn').addEventListener('click', masterReset);
-        $('#master-save').addEventListener('click', () => {
-            if (!master.resultBlob) return;
-            const stem = master.file ? master.file.name.replace(/\.[^.]+$/, '') : 'track';
-            saveBlobResult(master.resultBlob, `${stem}_mastered.wav`);
-        });
-        $('#master-play').addEventListener('click', () => {
-            const p = master.player;
-            if (!p) return;
-            if (p.playing) { p.stop(); $('#master-play').textContent = 'Play'; }
-            else { p.play(); $('#master-play').textContent = 'Pause'; masterTick(); }
-        });
-        $('#master-ab-a').addEventListener('click', () => masterAB('A'));
-        $('#master-ab-b').addEventListener('click', () => masterAB('B'));
-        $('#master-matched').addEventListener('change', (e) => {
-            if (master.player) master.player.setMatched(e.target.checked);
-        });
-        $('#master-wave').addEventListener('click', (e) => {
-            const p = master.player;
-            if (!p) return;
-            const r = e.currentTarget.getBoundingClientRect();
-            p.seek(((e.clientX - r.left) / r.width) * p.duration);
-            masterPaint();
-        });
-        window.addEventListener('resize', () => { master.envA = null; if (master.result) masterPaint(); });
-
-        // Tuning controls: live value labels + reset
-        const fmtDb = (v) => `${v >= 0 ? '+' : ''}${Number(v).toFixed(1)} dB`;
-        const bind = (id, labelId, fmt) => {
-            const el = $(id);
-            el.addEventListener('input', () => { $(labelId).textContent = fmt(el.value); });
-        };
-        bind('#tune-eq', '#tune-eq-val', (v) => `${v}%`);
-        bind('#tune-bass', '#tune-bass-val', fmtDb);
-        bind('#tune-treble', '#tune-treble-val', fmtDb);
-        bind('#tune-deess', '#tune-deess-val', (v) => `${Number(v).toFixed(1)} dB`);
-        bind('#tune-width', '#tune-width-val', (v) => `\u00d7${Number(v).toFixed(2)}`);
-        bind('#tune-lufs', '#tune-lufs-val', (v) => `${v} LUFS`);
-        $('#master-reset-tuning').addEventListener('click', () => {
-            if (master.autoPlan) masterSeedTuning(master.autoPlan);
-        });
-    }
-
-    function masterSeedTuning(plan) {
-        const set = (id, labelId, value, fmt) => {
-            $(id).value = value;
-            if (labelId) $(labelId).textContent = fmt(value);
-        };
-        $('#tune-curve').value = CURVE_KEYS[plan.curveName] || 'neutral';
-        set('#tune-eq', '#tune-eq-val', Math.round(plan.eqStrength * 100), (v) => `${v}%`);
-        set('#tune-bass', '#tune-bass-val', plan.lowShelf.db, (v) => `${v >= 0 ? '+' : ''}${Number(v).toFixed(1)} dB`);
-        set('#tune-treble', '#tune-treble-val', plan.highShelf.db, (v) => `${v >= 0 ? '+' : ''}${Number(v).toFixed(1)} dB`);
-        set('#tune-deess', '#tune-deess-val', Math.round(plan.deEss * 2) / 2, (v) => `${Number(v).toFixed(1)} dB`);
-        set('#tune-lufs', '#tune-lufs-val', Math.round(plan.targetLufs), (v) => `${v} LUFS`);
-        set('#tune-width', '#tune-width-val', Math.round(plan.width * 20) / 20, (v) => `\u00d7${Number(v).toFixed(2)}`);
-    }
-
-    function masterOverrides() {
-        return {
-            curveKey: $('#tune-curve').value,
-            eqStrength: parseFloat($('#tune-eq').value) / 100,
-            bassDb: parseFloat($('#tune-bass').value),
-            trebleDb: parseFloat($('#tune-treble').value),
-            deEss: parseFloat($('#tune-deess').value),
-            targetLufs: parseInt($('#tune-lufs').value),
-            width: parseFloat($('#tune-width').value),
-        };
-    }
-
-    async function masterLoad(file) {
-        if (!isValidAudio(file)) { showToast('Please select an audio file.'); return; }
-        masterStopPlayer();
-        master.file = file;
-        master.result = null;
-        master.resultBlob = null;
-        $('#master-file-name').textContent = file.name;
-        $('#master-file-info').textContent = fmtSize(file.size) + ' • decoding...';
-        $('#master-upload-section').classList.add('hidden');
-        $('#master-app-section').classList.remove('hidden');
-        $('#master-new-row').classList.remove('hidden');
-        $('#master-results').classList.add('hidden');
-        $('#master-measured').classList.add('hidden');
-        $('#master-tuning').classList.add('hidden');
-        $('#master-start-btn').disabled = true;
-        try {
-            const ctx = new (window.AudioContext || window.webkitAudioContext)();
-            const buf = await ctx.decodeAudioData(await file.arrayBuffer());
-            ctx.close();
-            const channels = [];
-            for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) channels.push(buf.getChannelData(c).slice());
-            master.audio = { sampleRate: buf.sampleRate, channels };
-            $('#master-file-info').textContent = `${fmtSize(file.size)} • measuring...`;
-            const analysed = await workerCall('analyse', { audio: master.audio });
-            master.analysis = analysed.analysis;
-            masterRenderMeasured(master.analysis);
-            const planned = await workerCall('plan', { analysis: master.analysis });
-            master.autoPlan = planned.plan;
-            masterSeedTuning(master.autoPlan);
-            $('#master-tuning').classList.remove('hidden');
-            $('#master-file-info').textContent =
-                `${fmtSize(file.size)} • ${mmss(buf.duration)} • ${buf.sampleRate} Hz • runs in this window, nothing is uploaded`;
-            $('#master-start-btn').disabled = false;
-        } catch (e) {
-            showToast('Could not decode this audio file.');
-            masterReset();
-        }
-    }
-
-    function masterRenderMeasured(a) {
-        const f = a.features || {};
-        $('#master-measured-table').innerHTML =
-            kv('Integrated loudness', Number.isFinite(a.lufs) ? `${a.lufs.toFixed(1)} LUFS` : 'silent') +
-            kv('Loudness range', `${a.lra.toFixed(1)} LU`) +
-            kv('True peak', `${dbfs(a.truePeak)} dBTP`) +
-            kv('Crest factor', `${a.crest.toFixed(1)} dB`) +
-            kv('Stereo correlation', a.correlation.toFixed(2) +
-                (a.correlation > 0.98 ? ' (near mono)' : a.correlation < 0 ? ' (out of phase)' : '')) +
-            kv('Character', `${Math.round(f.centroid || 0)} Hz centroid · ${(f.onsets || 0).toFixed(1)} onsets/s · ${((f.bassRatio || 0) * 100).toFixed(0)}% low end`) +
-            kv('Format', `${a.channels} ch · ${a.sampleRate} Hz · ${mmss(a.duration)}`);
-        barChart($('#master-bars-before'), $('#master-barlabels-before'), a.bands);
-        const hot = a.lufs > -9 && a.crest < 8;
-        $('#master-hot').classList.toggle('hidden', !hot);
-        if (hot) $('#master-hot').textContent =
-            `Already at ${a.lufs.toFixed(1)} LUFS with only ${a.crest.toFixed(1)} dB of crest factor — heavily limited already. There is little headroom to work with; master from a quieter mix if you have one.`;
-        $('#master-measured').classList.remove('hidden');
-    }
-
-    function masterProgress(pct, msg) {
-        $('#master-progress-fill').style.width = pct + '%';
-        $('#master-progress-percent').textContent = pct + '%';
-        $('#master-progress-message').textContent = msg;
-    }
-
-    async function masterStart() {
-        if (master.processing || !master.audio || !master.analysis) return;
-        master.processing = true;
-        masterStopPlayer();
-        $('#master-start-btn').disabled = true;
-        $('#master-progress-section').classList.remove('hidden');
-        $('#master-results').classList.add('hidden');
-        try {
-            masterProgress(3, 'Starting...');
-            const m = await workerCall('master', { audio: master.audio, analysis: master.analysis, overrides: masterOverrides() },
-                (stage, fraction) => masterProgress(Math.round(3 + fraction * 95), stage));
-            master.result = m;
-            const wav = window.RemasterLib.encodeWav24(m.result.audio);
-            master.resultBlob = new Blob([wav], { type: 'audio/wav' });
-            // Unhide first: the waveform canvas needs a real clientWidth to paint
-            $('#master-results').classList.remove('hidden');
-            masterRenderResult(master.analysis, m.result, m.plan, m.after);
-        } catch (err) {
-            showToast('Mastering failed: ' + err.message);
-        } finally {
-            master.processing = false;
-            $('#master-progress-section').classList.add('hidden');
-            $('#master-start-btn').disabled = false;
-        }
-    }
-
-    function masterRenderResult(before, r, plan, after) {
-        $('#master-why-list').innerHTML = plan.why.map((w) => `<div class="reason">${esc(w)}</div>`).join('');
-        $('#master-plan-table').innerHTML =
-            kv('Spectral target', esc(plan.curveName)) +
-            kv('Loudness target', r.backedOff
-                ? `<span class="warn">${r.actualTarget} LUFS — backed off ${r.backedOff} dB from ${plan.targetLufs}, reaching it would have meant audible clipping</span>`
-                : `${plan.targetLufs} LUFS · ceiling ${plan.ceilingDb} dBTP`) +
-            kv('De-essing', plan.deEss > 0.2 ? `up to ${plan.deEss.toFixed(1)} dB` : 'not needed') +
-            kv('Stereo width', plan.width === 1 ? 'left as recorded' : `×${plan.width.toFixed(2)}`);
-        const fromDb = window.RemasterLib.fromDb;
-        $('#master-delta-table').innerHTML =
-            kv('Integrated loudness', deltaCell(before.lufs, after.lufs, ' LUFS', true)) +
-            kv('True peak', deltaCell(20 * Math.log10(before.truePeak + 1e-12), 20 * Math.log10(after.truePeak + 1e-12), ' dBTP', false)) +
-            kv('Crest factor', deltaCell(before.crest, after.crest, ' dB', true)) +
-            kv('Corrective EQ', r.corrections.length
-                ? r.corrections.map((c) => `${c.label}Hz ${c.db >= 0 ? '+' : ''}${c.db.toFixed(1)}`).join(' · ')
-                : 'balance already on target') +
-            kv('Gain applied', `${fmt1(r.gainDb)} dB`) +
-            kv('Peak limiting', r.maxGainReduction < 0.05 ? 'none needed' : `${r.maxGainReduction.toFixed(1)} dB max reduction`) +
-            kv('Soft clipping', r.clipped < 1e-6 ? 'no peaks reached the knee'
-                : `<span class="${r.clipped > 0.005 ? 'warn' : ''}">${(r.clipped * 100).toFixed(3)}% of samples rounded${r.clipped > 0.005 ? ' — this source resists loudness' : ''}</span>`) +
-            kv('Delivery check', after.truePeak <= fromDb(plan.ceilingDb) + 1e-4
-                ? `<span class="good">within ${plan.ceilingDb} dBTP ceiling</span>` : '<span class="warn">over ceiling</span>');
-        barChart($('#master-bars-after'), $('#master-barlabels-after'), after.bands);
-
-        // A/B player, loudness matched
-        const p = new window.RemasterLib.ABPlayer();
-        p.load(master.audio, r.audio, before.lufs, after.lufs);
-        p.onEnded = () => { $('#master-play').textContent = 'Play'; masterPaint(); };
-        master.player = p;
-        masterAB('B');
-        $('#master-matched').checked = true;
-        $('#master-play').textContent = 'Play';
-        const trimDb = -20 * Math.log10(Math.min(p.matchA, p.matchB));
-        const quieter = p.matchB < 1 ? 'mastered version' : 'original';
-        $('#master-note').textContent = trimDb > 0.05
-            ? `Matched playback attenuates the ${quieter} by ${trimDb.toFixed(1)} dB so both play at the same loudness — otherwise the louder one wins on level alone. Untick to hear the real delivered difference.`
-            : 'Both versions are already at the same loudness.';
-        master.envA = null;
-        masterPaint();
-        $('#master-time').textContent = `0:00 / ${mmss(p.duration)}`;
-    }
-
-    function masterAB(which) {
-        if (master.player) master.player.set(which);
-        $('#master-ab-a').classList.toggle('on', which === 'A');
-        $('#master-ab-b').classList.toggle('on', which === 'B');
-    }
-
-    function masterPaint() {
-        const canvas = $('#master-wave');
-        if (!master.result || !master.player) return;
-        const w = Math.max(200, Math.floor(canvas.clientWidth) || 800);
-        if (!master.envA || master.envA.length !== w) {
-            master.envA = window.RemasterLib.envelope(master.audio, w);
-            master.envB = window.RemasterLib.envelope(master.result.result.audio, w);
-        }
-        const p = master.player;
-        drawWave(canvas, master.envA, master.envB, p.playing ? p.pos() / p.duration : (p.offset > 0 ? p.offset / p.duration : -1));
-    }
-
-    // Mirrored halves: original on top, mastered below (dark-theme colours)
-    function drawWave(canvas, envA, envB, posFrac) {
-        const dpr = window.devicePixelRatio || 1;
-        const w = canvas.clientWidth, h = canvas.clientHeight;
-        canvas.width = w * dpr; canvas.height = h * dpr;
-        const g = canvas.getContext('2d');
-        g.scale(dpr, dpr);
-        g.clearRect(0, 0, w, h);
-        const mid = h / 2;
-        g.fillStyle = 'rgba(136, 136, 160, 0.55)';
-        for (let x = 0; x < envA.length; x++) { const v = Math.min(1, envA[x]) * mid; g.fillRect(x, mid - v, 1, Math.max(1, v)); }
-        g.fillStyle = 'rgba(0, 206, 201, 0.85)';
-        for (let x = 0; x < envB.length; x++) { const v = Math.min(1, envB[x]) * mid; g.fillRect(x, mid, 1, Math.max(1, v)); }
-        g.strokeStyle = '#2a2a3a'; g.lineWidth = 1;
-        g.beginPath(); g.moveTo(0, mid + 0.5); g.lineTo(w, mid + 0.5); g.stroke();
-        g.font = '10px Inter, sans-serif'; g.textBaseline = 'top';
-        g.fillStyle = '#8888a0'; g.fillText('ORIGINAL', 6, 5);
-        g.fillStyle = '#00cec9'; g.fillText('MASTERED', 6, mid + 5);
-        if (posFrac >= 0) {
-            g.strokeStyle = '#6c5ce7'; g.lineWidth = 1.5;
-            g.beginPath(); g.moveTo(posFrac * w, 0); g.lineTo(posFrac * w, h); g.stroke();
-        }
-    }
-
-    function masterTick() {
-        const p = master.player;
-        if (!p) return;
-        $('#master-time').textContent = `${mmss(p.pos())} / ${mmss(p.duration)}`;
-        masterPaint();
-        if (!p.playing) { $('#master-play').textContent = 'Play'; return; }
-        master.raf = requestAnimationFrame(masterTick);
-    }
-
-    function masterStopPlayer() {
-        cancelAnimationFrame(master.raf);
-        if (master.player) { master.player.dispose(); master.player = null; }
-    }
-
-    function masterReset() {
-        masterStopPlayer();
-        master.audio = null;
-        master.analysis = null;
-        master.result = null;
-        $('#master-app-section').classList.add('hidden');
-        $('#master-new-row').classList.add('hidden');
-        $('#master-results').classList.add('hidden');
-        $('#master-measured').classList.add('hidden');
-        $('#master-tuning').classList.add('hidden');
-        $('#master-upload-section').classList.remove('hidden');
-        $('#master-file-input').value = '';
-    }
-
-    // ========================= TAG EDITOR (in-browser, ReMaster core) =========================
 
     const TAG_FIELDS = ['title', 'artist', 'album', 'year', 'genre', 'track', 'comment'];
     const tags = { file: null, bytes: null, resultBlob: null, resultExt: '' };
@@ -856,9 +550,10 @@
         }
     }
 
-    // The mastering worker doubles as the tag worker
     initSep();
     initAdenoise();
-    initMaster();
     initTags();
+
+    // Shared with mastering-app.js
+    window.NguAudio = { showToast, saveBlobResult, bindDropzone, isValidAudio, fmtSize };
 })();
