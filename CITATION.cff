@@ -10,7 +10,7 @@ authors:
   - given-names: Ripon Chandra
     family-names: Malo
     affiliation: Matily
-version: 1.4.0
+version: 1.4.1
 date-released: "2026-12-25"
 license: MIT
 repository-code: "https://github.com/riponcm/nextgenUp"
