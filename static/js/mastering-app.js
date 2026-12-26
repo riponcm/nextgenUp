@@ -20,7 +20,10 @@
         natural: 'Closest to your mix. Good for acoustic, jazz and speech.',
         balanced: 'Clear and full, at the loudness Spotify and YouTube use.',
         loud: 'Louder and denser, for club and hip-hop. Streaming apps will turn it down.',
+        classic: 'The sound of version 1.3: brighter and more exciting, but it can get harsh.',
     };
+    // Names the version 1.3 engine gives its tone curves, and the keys it takes back
+    const CLASSIC_CURVES = { 'neutral': 'neutral', 'bass-forward': 'bassFwd', 'open / acoustic': 'acoustic', 'warm': 'warm' };
     const KNOBS = {
         tone: {
             name: 'Tone', min: -100, max: 100, step: 5, center: 0, ends: ['Warm', 'Bright'],
@@ -46,8 +49,9 @@
         file: null, audio: null, before: null, peaks: null, settings: null, style: 'balanced', plan: null,
         worker: null, nextId: 1, calls: new Map(), song: 0, timer: 0, planning: false, again: false,
         ctx: null, node: null, buffer: null, source: null, inA: null, inD: null, outA: null, latency: 0,
-        playing: false, startedAt: 0, offset: 0, listen: 0, matched: true, meters: null, bandsHz: null,
+        playing: false, startedAt: 0, offset: 0, listen: 0, matched: false, meters: null, bandsHz: null,
         raf: 0, restTimer: 0, peaksSeen: [], saving: false, done: null,
+        classic: null, old: null, oldId: 1, twin: null, direct: false, gA: null, gB: null,
     };
     const knobs = {};
 
@@ -72,6 +76,22 @@
             const id = st.nextId++;
             st.calls.set(id, { resolve, reject, onProgress });
             st.worker.postMessage({ id, kind, ...payload });
+        });
+    }
+
+    // The engine of version 1.3, kept for the Classic style
+    function oldCall(kind, payload, onProgress) {
+        return new Promise((resolve, reject) => {
+            if (!st.old) st.old = new Worker('/static/js/vendor/remaster-worker.js');
+            const id = st.oldId++, w = st.old;
+            const handler = ({ data: m }) => {
+                if (m.id !== id) return;
+                if (m.kind === 'progress') { if (onProgress) onProgress(m.stage, m.fraction); return; }
+                w.removeEventListener('message', handler);
+                if (m.kind === 'error') reject(new Error(m.message)); else resolve(m);
+            };
+            w.addEventListener('message', handler);
+            w.postMessage({ id, kind, ...payload });
         });
     }
 
@@ -163,13 +183,81 @@
 
     // ============================= SETTINGS =============================
 
+    const isClassic = () => st.style === 'classic';
+
     function setStyle(name) {
+        const was = isClassic();
         st.style = name;
-        st.settings = { ...E.STYLES[name], ...FINE };
+        if (!isClassic()) st.settings = { ...E.STYLES[name], ...FINE };
         for (const b of document.querySelectorAll('#master-styles button')) b.setAttribute('aria-pressed', b.dataset.style === name);
         $('master-style-text').textContent = STYLE_TEXT[name];
+        $('master-app-section').classList.toggle('is-classic', isClassic());
+        for (const el of [$('master-knobs'), document.querySelector('.mst-fine')]) el.inert = isClassic();
         drawControls();
-        changed();
+        if (isClassic()) {
+            if (st.listen === 2) setListen(0);
+            $('master-reset').classList.add('hidden');
+            $('master-report').classList.add('hidden');
+            if (st.before) prepareClassic();
+        } else changed();
+        if (was !== isClassic()) rewire();
+        describe();
+    }
+
+    // Classic is made ahead of time, the other styles live: a different path for the sound
+    function rewire() {
+        if (st.playing) { const at = position(); stopSource(); st.offset = at; startSource(); }
+        send();
+        if (!st.playing) draw();
+    }
+
+    // Masters the whole song once with the version 1.3 engine, at its own settings
+    function prepareClassic() {
+        if (st.classic) return st.classic.ready;
+        const song = st.song, c = st.classic = { audio: null, after: null, blob: null, buffer: null, ctx: null, done: 0, ready: null };
+        c.ready = (async () => {
+            const { analysis } = await oldCall('analyse', { audio: st.audio });
+            const { plan } = await oldCall('plan', { analysis });
+            const overrides = {
+                curveKey: CLASSIC_CURVES[plan.curveName] || 'neutral', eqStrength: Math.round(plan.eqStrength * 100) / 100,
+                bassDb: plan.lowShelf.db, trebleDb: plan.highShelf.db, deEss: Math.round(plan.deEss * 2) / 2,
+                targetLufs: Math.round(plan.targetLufs), width: Math.round(plan.width * 20) / 20,
+            };
+            const m = await oldCall('master', { audio: st.audio, analysis, overrides }, (stage, f) => { c.done = f; if (song === st.song) describe(); });
+            const { measured } = await call('measure', { audio: m.result.audio });
+            if (song !== st.song) return;
+            c.audio = m.result.audio; c.after = measured;
+            if (isClassic()) rewire();
+            describe();
+        })();
+        c.ready.catch((e) => {
+            if (song !== st.song) return;
+            st.classic = null;
+            showToast('Classic mastering failed: ' + e.message);
+            if (isClassic()) setStyle('balanced');
+        });
+        return c.ready;
+    }
+
+    // How loud the master is, or null while that is not known yet
+    function levelAfter() {
+        if (isClassic()) return st.classic && st.classic.after ? st.classic.after.lufs : null;
+        return st.plan ? masterLufs() : null;
+    }
+
+    function describe() {
+        const c = st.classic;
+        if (isClassic() && st.before) {
+            $('master-style-text').textContent = c && c.after ? STYLE_TEXT.classic : `Preparing the Classic master\u2026 ${Math.round((c ? c.done : 0) * 100)}%`;
+        }
+        const after = st.before ? levelAfter() : null;
+        if (after === null) { $('master-gain').textContent = ''; return; }
+        const d = after - st.before.lufs;
+        let text = Math.abs(d) < 0.5 ? 'Mastered is as loud as the original.'
+            : d > 0 ? `Mastered is ${num(d)} dB louder than the original.`
+            : `Mastered is ${num(-d)} dB quieter: this song was already loud.${isClassic() ? '' : ' Choose Loud, or turn Loudness up, to keep its level.'}`;
+        if (st.matched && Math.abs(d) >= 0.5) text += ' Now both play equally loud, so you hear the tone alone.';
+        $('master-gain').textContent = text;
     }
 
     function drawControls() {
@@ -182,6 +270,7 @@
     }
 
     function changed() {
+        if (isClassic()) return;
         const isStyle = Object.entries({ ...E.STYLES[st.style], ...FINE }).every(([k, v]) => st.settings[k] === v);
         $('master-reset').classList.toggle('hidden', isStyle);
         $('master-report').classList.add('hidden');
@@ -224,6 +313,16 @@
     }
 
     function send() {
+        describe();
+        const direct = (node, v) => { if (node) node.gain.setTargetAtTime(v, st.ctx.currentTime, 0.008); };
+        if (isClassic()) {
+            // Two players run in step; this picks the one that is heard
+            const after = levelAfter(), d = after === null ? 0 : after - st.before.lufs, original = st.listen === 1 || after === null;
+            direct(st.gA, original ? (st.matched ? Math.min(1, lin(d)) : 1) : 0);
+            direct(st.gB, original ? 0 : (st.matched ? Math.min(1, lin(-d)) : 1));
+            return;
+        }
+        direct(st.gA, 0); direct(st.gB, 0);
         if (!st.plan) return;
         post({ params: E.liveParams(st.settings, st.plan) });
         const gain = masterLufs() - st.before.lufs;
@@ -265,6 +364,9 @@
         const analyser = () => { const a = ctx.createAnalyser(); a.fftSize = 8192; a.smoothingTimeConstant = 0.82; a.minDecibels = -140; return a; };
         st.inA = analyser(); st.outA = analyser();
         const mute = ctx.createGain(); mute.gain.value = 0;     // keeps the meters running
+        // Classic plays its finished master straight to the speakers
+        st.gA = ctx.createGain(); st.gB = ctx.createGain();
+        for (const g of [st.gA, st.gB]) { g.gain.value = 0; g.connect(ctx.destination); }
         mastered.connect(st.outA); st.outA.connect(mute); st.inA.connect(mute); mute.connect(ctx.destination);
         st.buffer = ctx.createBuffer(count, channels[0].length, sampleRate);
         channels.forEach((c, i) => st.buffer.copyToChannel(c, i));
@@ -286,21 +388,38 @@
     }
 
     const length = () => st.audio.channels[0].length / st.audio.sampleRate;
-    const position = () => (st.playing ? clamp(st.offset + st.ctx.currentTime - st.startedAt - st.latency, 0, length()) : st.offset);
+    const position = () => (st.playing ? clamp(st.offset + st.ctx.currentTime - st.startedAt - (st.direct ? 0 : st.latency), 0, length()) : st.offset);
 
     function startSource() {
-        const src = st.ctx.createBufferSource();
+        const ctx = st.ctx, src = ctx.createBufferSource(), c = st.classic;
+        let twin = null;
         src.buffer = st.buffer;
-        src.connect(st.node); src.connect(st.inD);
+        if (isClassic()) {
+            src.connect(st.gA); src.connect(st.inA);
+            if (c && c.audio) {
+                if (c.ctx !== ctx) {
+                    c.buffer = ctx.createBuffer(c.audio.channels.length, c.audio.channels[0].length, c.audio.sampleRate);
+                    c.audio.channels.forEach((ch, i) => c.buffer.copyToChannel(ch, i));
+                    c.ctx = ctx;
+                }
+                twin = ctx.createBufferSource();
+                twin.buffer = c.buffer;
+                twin.connect(st.gB); twin.connect(st.outA);
+            }
+        } else {
+            src.connect(st.node); src.connect(st.inD);
+        }
         src.onended = () => { if (st.source === src) { stopSource(); setPlaying(false); st.offset = 0; rest(); draw(); } };
-        src.start(0, st.offset);
-        st.source = src; st.startedAt = st.ctx.currentTime;
+        const when = ctx.currentTime + (twin ? 0.03 : 0);
+        src.start(when, st.offset);
+        if (twin) twin.start(when, st.offset);
+        st.source = src; st.twin = twin; st.startedAt = when; st.direct = isClassic();
+        send();
     }
 
     function stopSource() {
-        const s = st.source;
-        st.source = null;
-        if (s) { s.onended = null; s.stop(); s.disconnect(); }
+        for (const s of [st.source, st.twin]) if (s) { s.onended = null; s.stop(); s.disconnect(); }
+        st.source = null; st.twin = null;
     }
 
     async function play() {
@@ -338,7 +457,7 @@
     function closeSound() {
         clearTimeout(st.restTimer);
         if (st.ctx) st.ctx.close();
-        Object.assign(st, { ctx: null, node: null, buffer: null, inD: null });
+        Object.assign(st, { ctx: null, node: null, buffer: null, inD: null, gA: null, gB: null });
     }
 
     function setPlaying(on) {
@@ -353,9 +472,12 @@
     }
 
     function setListen(which) {
+        if (which === 2 && isClassic()) return;
+        if (which === 2 && st.listen === 2) which = 0;      // the link switches itself off again
         st.listen = which;
         document.querySelectorAll('#master-listen button').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.listen) === which));
-        if (st.plan) send();
+        $('master-listen').querySelector('.mst-solo').textContent = which === 2 ? 'Back to the master' : 'Hear only what Smooth removes';
+        if (st.before) { send(); if (!st.playing) draw(); }
     }
 
     // ============================== PICTURE ==============================
@@ -409,13 +531,13 @@
             if (!st.outA) return;
         }
         // Both at the same loudness, so the picture shows tone, not volume
-        const level = -14 - masterLufs(), path = (pts) => { g.beginPath(); pts.forEach(([x, v], i) => (i ? g.lineTo(x, y(v)) : g.moveTo(x, y(v)))); };
+        const heard = levelAfter(), level = -14 - (heard === null ? st.before.lufs : heard), path = (pts) => { g.beginPath(); pts.forEach(([x, v], i) => (i ? g.lineTo(x, y(v)) : g.moveTo(x, y(v)))); };
         const before = curve(st.inA, w, -14 - st.before.lufs), after = curve(st.outA, w, level);
         path(before); g.lineTo(w, bottom); g.lineTo(0, bottom); g.fillStyle = 'rgba(136, 136, 160, 0.16)'; g.fill();
         path(before); g.strokeStyle = COLOR.original; g.lineWidth = 1; g.stroke();
         path(after); g.strokeStyle = COLOR.master; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
 
-        if (st.meters && st.bandsHz) {          // what Smooth takes away, hanging from the top
+        if (st.meters && st.bandsHz && !isClassic()) {          // what Smooth takes away, hanging from the top
             g.beginPath(); g.moveTo(xOf(st.bandsHz[0], w), top);
             st.meters.smooth.forEach((cut, i) => g.lineTo(xOf(st.bandsHz[i], w), top + cut * (bottom - top) / 20));
             g.lineTo(xOf(st.bandsHz[st.bandsHz.length - 1], w), top); g.closePath();
@@ -428,10 +550,15 @@
         const { g, w, h } = canvas('master-wave'), mid = h / 2;
         if (!st.peaks || st.peaks.length !== Math.floor(w / 3)) st.peaks = window.RemasterLib.envelope(st.audio, Math.max(1, Math.floor(w / 3)));
         const at = position() / length() * w;
+        // The master is drawn as loud as it will be, with the other version faint behind it
+        const after = levelAfter(), gain = st.matched || after === null ? 1 : lin(after - st.before.lufs), original = st.listen === 1;
         st.peaks.forEach((p, i) => {
-            const v = Math.max(1, Math.min(1, p) * (mid - 2));
-            g.fillStyle = i * 3 < at ? COLOR.master : '#3a3a4e';
-            g.fillRect(i * 3, mid - v, 2, v * 2);
+            const a = Math.min(1, p), b = Math.min(0.89, a * gain), size = (v) => Math.max(1, v * (mid - 2));
+            const front = size(original ? a : b), back = size(original ? b : a), played = i * 3 < at;
+            g.fillStyle = original ? 'rgba(0, 206, 201, 0.25)' : 'rgba(170, 170, 195, 0.3)';
+            g.fillRect(i * 3, mid - back, 2, back * 2);
+            g.fillStyle = original ? (played ? '#c9c9d8' : '#4a4a60') : (played ? COLOR.master : '#17605f');
+            g.fillRect(i * 3, mid - front, 2, front * 2);
         });
         g.fillStyle = '#e4e4eb'; g.fillRect(clamp(at - 1, 0, w - 2), 0, 2, h);
         $('master-time').textContent = `${mmss(position())} / ${mmss(length())}`;
@@ -440,7 +567,7 @@
     }
 
     function drawMeters() {
-        const m = st.meters, on = m && st.playing;
+        const m = st.meters, on = m && st.playing && !isClassic();
         $('meter-lufs').textContent = on ? num(m.lufs) : '\u2013';
         $('meter-lufs-bar').style.width = `${on ? clamp((m.lufs + 30) / 25 * 100, 0, 100) : 0}%`;
         $('meter-lufs-goal').style.left = `${clamp((st.settings.lufs + 30) / 25 * 100, 0, 100)}%`;
@@ -513,7 +640,7 @@
         stopSource();
         setPlaying(false);
         closeSound();
-        Object.assign(st, { file: null, audio: null, before: null, peaks: null, plan: null, inA: null, outA: null, meters: null, peaksSeen: [], offset: 0, done: null });
+        Object.assign(st, { file: null, audio: null, before: null, peaks: null, plan: null, inA: null, outA: null, meters: null, peaksSeen: [], offset: 0, done: null, classic: null });
         setListen(0);
         setStyle('balanced');
         drawNotes([]);
@@ -529,6 +656,16 @@
         const button = $('master-save'), label = button.querySelector('span');
         st.saving = true; button.disabled = true;
         try {
+            if (isClassic()) {
+                label.textContent = 'Mastering\u2026';
+                await prepareClassic().catch(() => {});       // it reports its own failure
+                const c = st.classic;
+                if (song !== st.song || !c || !c.audio) return;
+                if (!c.blob) c.blob = new Blob([window.RemasterLib.encodeWav24(c.audio)], { type: 'audio/wav' });
+                if (isClassic()) report({ before: st.before, after: c.after });
+                await saveBlobResult(c.blob, name.replace('_mastered', '_mastered_classic'));
+                return;
+            }
             if (!st.done || st.done.key !== key) {
                 const r = await call('master', { settings }, (stage, f) => {
                     if (song === st.song) { label.textContent = `Mastering ${Math.round(f * 100)}%`; button.style.setProperty('--done', `${f * 100}%`); }
@@ -567,7 +704,7 @@
     $('master-styles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setStyle(b.dataset.style); });
     $('master-reset').addEventListener('click', () => setStyle(st.style));
     $('master-listen').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setListen(Number(b.dataset.listen)); });
-    $('master-matched').addEventListener('change', (e) => { st.matched = e.target.checked; if (st.plan) send(); });
+    $('master-matched').addEventListener('change', (e) => { st.matched = e.target.checked; if (st.before) { send(); if (!st.playing) draw(); } });
     $('master-play').addEventListener('click', () => (st.playing ? pause() : play()));
     $('master-new-btn').addEventListener('click', close);
     $('master-save').addEventListener('click', save);
@@ -586,6 +723,12 @@
         if (e.code !== 'Space' || !st.before || wave.offsetParent === null || e.target.closest('button, input, select, textarea, summary')) return;
         e.preventDefault();
         if (st.playing) pause(); else play();
+    });
+    // A and B on the keyboard switch between the original and the master
+    document.addEventListener('keydown', (e) => {
+        const which = { a: 1, b: 0 }[(e.key || '').toLowerCase()];
+        if (which === undefined || !st.before || wave.offsetParent === null || e.metaKey || e.ctrlKey || e.altKey || !e.target.closest || e.target.closest('input, select, textarea')) return;
+        setListen(which);
     });
     new ResizeObserver(() => { if (!st.playing) draw(); }).observe($('master-spectrum'));
     setStyle('balanced');

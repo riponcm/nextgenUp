@@ -3,10 +3,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::process::{Child, Command};
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::Mutex;
 use tauri::Manager;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-use tauri_plugin_updater::UpdaterExt;
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 const SERVER_PORT: u16 = 18790;
 
@@ -183,46 +184,187 @@ fn hold_close_if_busy(handle: &tauri::AppHandle) -> bool {
     true
 }
 
-// Check GitHub releases for a newer signed build; ask, install, restart.
-fn spawn_update_check(handle: tauri::AppHandle) {
+// ---- Updates ---------------------------------------------------------------
+// The app's page offers the update and shows its progress
+// (static/js/update-app.js calls the three commands below). If the page never
+// asks, for example because the engine does not start, a plain system dialog
+// offers the update instead, so a broken version can still repair itself.
+
+// 0 means nothing is happening
+const UP_DOWNLOADING: u8 = 1;
+const UP_INSTALLING: u8 = 2;
+const UP_FAILED: u8 = 3;
+
+// Who offers the update: decided once, so the user is never asked twice
+const ASK_NOBODY: u8 = 0;
+const ASK_PAGE: u8 = 1;
+const ASK_DIALOG: u8 = 2;
+static ASKER: AtomicU8 = AtomicU8::new(ASK_NOBODY);
+
+#[derive(Default)]
+struct UpdateState {
+    found: Mutex<Option<Update>>,
+    phase: AtomicU8,
+    done: AtomicU64,
+    total: AtomicU64,
+    error: Mutex<String>,
+}
+
+fn stop_server(handle: &tauri::AppHandle) {
+    if let Some(state) = handle.try_state::<ServerChild>() {
+        if let Some(mut child) = state.0.lock().unwrap().take() {
+            kill_server_tree(&mut child);
+        }
+    }
+}
+
+// Download first, with the app still usable, then install and restart.
+async fn install_update(handle: &tauri::AppHandle, update: &Update) -> Result<(), String> {
+    let state = handle.state::<UpdateState>();
+    let state = state.inner();
+    state.done.store(0, Ordering::SeqCst);
+    state.total.store(0, Ordering::SeqCst);
+    state.phase.store(UP_DOWNLOADING, Ordering::SeqCst);
+    let bytes = update
+        .download(
+            |chunk, total| {
+                state.done.fetch_add(chunk as u64, Ordering::SeqCst);
+                if let Some(total) = total {
+                    state.total.store(total, Ordering::SeqCst);
+                }
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    state.phase.store(UP_INSTALLING, Ordering::SeqCst);
+    // Windows cannot overwrite a running exe, and there the installer ends
+    // this process as soon as it starts, so the engine has to stop first.
+    #[cfg(windows)]
+    stop_server(handle);
+    if let Err(e) = update.install(bytes) {
+        // Windows already lost its engine: come back as the old version
+        #[cfg(windows)]
+        handle.restart();
+        return Err(e.to_string());
+    }
+    stop_server(handle);
+    handle.restart();
+}
+
+#[tauri::command]
+async fn update_check(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let current = app.package_info().version.to_string();
+    let none = serde_json::json!({ "available": false, "current": current });
+    let _ = ASKER.compare_exchange(ASK_NOBODY, ASK_PAGE, Ordering::SeqCst, Ordering::SeqCst);
+    if ASKER.load(Ordering::SeqCst) == ASK_DIALOG {
+        return Ok(none); // the system dialog is already asking
+    }
+    let found = app
+        .updater()
+        .map_err(|e| e.to_string())?
+        .check()
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(match found {
+        Some(update) => {
+            let info = serde_json::json!({
+                "available": true, "version": update.version, "current": current,
+            });
+            *app.state::<UpdateState>().found.lock().unwrap() = Some(update);
+            info
+        }
+        None => none,
+    })
+}
+
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
+    let update = {
+        let state = app.state::<UpdateState>();
+        let phase = state.phase.load(Ordering::SeqCst);
+        if phase == UP_DOWNLOADING || phase == UP_INSTALLING {
+            return Ok(());
+        }
+        let found = state.found.lock().unwrap().clone();
+        found.ok_or("No update was found yet.")?
+    };
+    if active_jobs() > 0 {
+        return Err("busy".into());
+    }
+    app.state::<UpdateState>().phase.store(UP_DOWNLOADING, Ordering::SeqCst);
+    let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        let updater = match handle.updater() {
-            Ok(u) => u,
-            Err(_) => return,
-        };
-        let update = match updater.check().await {
-            Ok(Some(u)) => u,
-            _ => return,
-        };
+        if let Err(e) = install_update(&handle, &update).await {
+            let state = handle.state::<UpdateState>();
+            *state.error.lock().unwrap() = e;
+            state.phase.store(UP_FAILED, Ordering::SeqCst);
+        }
+    });
+    Ok(())
+}
 
-        let msg = format!(
-            "NextGenUp {} is available (you have {}).\n\nDownload and install now?",
-            update.version, update.current_version
-        );
-        let install = handle
-            .dialog()
-            .message(msg)
-            .title("Update available")
-            .buttons(MessageDialogButtons::OkCancelCustom(
-                "Install".to_string(),
-                "Later".to_string(),
-            ))
-            .blocking_show();
+#[tauri::command]
+fn update_progress(app: tauri::AppHandle) -> serde_json::Value {
+    let state = app.state::<UpdateState>();
+    let phase = match state.phase.load(Ordering::SeqCst) {
+        UP_DOWNLOADING => "downloading",
+        UP_INSTALLING => "installing",
+        UP_FAILED => "failed",
+        _ => "idle",
+    };
+    serde_json::json!({
+        "phase": phase,
+        "done": state.done.load(Ordering::SeqCst),
+        "total": state.total.load(Ordering::SeqCst),
+        "error": state.error.lock().unwrap().clone(),
+    })
+}
 
-        if install {
-            // Stop the sidecar BEFORE installing: Windows cannot overwrite a
-            // running exe, and on Windows download_and_install exits the
-            // process as soon as the installer starts, so cleanup placed
-            // after it would never run.
-            if let Some(state) = handle.try_state::<ServerChild>() {
-                if let Some(mut child) = state.0.lock().unwrap().take() {
-                    kill_server_tree(&mut child);
+// The safety net: when the page has not asked about updates a good while
+// after launch, offer the update with a system dialog.
+fn spawn_update_fallback(handle: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(90));
+        if ASKER
+            .compare_exchange(ASK_NOBODY, ASK_DIALOG, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return;
+        }
+        tauri::async_runtime::block_on(async move {
+            let updater = match handle.updater() {
+                Ok(u) => u,
+                Err(_) => return,
+            };
+            let update = match updater.check().await {
+                Ok(Some(u)) => u,
+                _ => return,
+            };
+            let msg = format!(
+                "NextGenUp {} is available (you have {}).\n\nDownload and install now? \
+                 The download can take a few minutes; the app restarts when it is done.",
+                update.version, update.current_version
+            );
+            let install = handle
+                .dialog()
+                .message(msg)
+                .title("Update available")
+                .buttons(MessageDialogButtons::OkCancelCustom(
+                    "Install".to_string(),
+                    "Later".to_string(),
+                ))
+                .blocking_show();
+            if install {
+                if let Err(e) = install_update(&handle, &update).await {
+                    handle
+                        .dialog()
+                        .message(format!("The update could not be installed.\n\n{e}"))
+                        .title("Update failed")
+                        .blocking_show();
                 }
             }
-            if update.download_and_install(|_, _| {}, || {}).await.is_ok() {
-                handle.restart();
-            }
-        }
+        });
     });
 }
 
@@ -241,6 +383,12 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
+        .manage(UpdateState::default())
+        .invoke_handler(tauri::generate_handler![
+            update_check,
+            update_install,
+            update_progress
+        ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if hold_close_if_busy(window.app_handle()) {
@@ -295,7 +443,7 @@ fn main() {
                 eprintln!("server sidecar not found at {server:?}; expecting a dev server");
             }
 
-            spawn_update_check(app.handle().clone());
+            spawn_update_fallback(app.handle().clone());
             spawn_keep_awake();
             Ok(())
         })

@@ -13,6 +13,8 @@ self.onmessage = ({ data: { id, kind, ...m } }) => {
             self.postMessage({ id, before });
         } else if (kind === 'preview') {
             self.postMessage({ id, ...E.preview(piece, m.settings, before) });
+        } else if (kind === 'measure') {
+            self.postMessage({ id, measured: E.analyse(m.audio) });
         } else if (kind === 'master') {
             const r = E.master(audio, m.settings, (stage, fraction) => self.postMessage({ id, stage, fraction }), before);
             self.postMessage({ id, ...r }, [...new Set(r.audio.channels.map((c) => c.buffer))]);

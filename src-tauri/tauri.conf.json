@@ -59,7 +59,14 @@
     "windows": {
       "nsis": {
         "installerHooks": "./windows/hooks.nsi",
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "windows/installer-sidebar.bmp",
+        "headerImage": "windows/installer-header.bmp"
+      },
+      "wix": {
+        "dialogImagePath": "windows/msi-dialog.bmp",
+        "bannerPath": "windows/msi-banner.bmp"
       }
     }
   }

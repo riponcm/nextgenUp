@@ -115,6 +115,8 @@
         }
     }
 
+    window.NguOpenExternal = openExternal;
+
     // --- About dialog ---
     function initAbout() {
         const overlay = $('#about-overlay');
@@ -152,6 +154,32 @@
             updStatus.classList.remove('hidden');
             updStatus.textContent = 'Checking for updates...';
             updStatus.className = 'update-status';
+            // Desktop app: the update downloads and installs right here
+            if (window.NguUpdate) {
+                try {
+                    const info = await window.NguUpdate.check();
+                    if (info.available) {
+                        updStatus.textContent = `Version ${info.version} is available. `;
+                        updStatus.className = 'update-status update-new';
+                        const go = document.createElement('a');
+                        go.href = '#';
+                        go.textContent = 'Update now';
+                        go.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            overlay.classList.add('hidden');
+                            window.NguUpdate.install();
+                        });
+                        updStatus.append(go);
+                    } else {
+                        updStatus.textContent = `You're on the latest version (${info.current}).`;
+                        updStatus.className = 'update-status update-ok';
+                    }
+                } catch {
+                    updStatus.textContent = 'Could not check for updates. Are you online?';
+                    updStatus.className = 'update-status update-err';
+                }
+                return;
+            }
             try {
                 const res = await fetch('/api/update-check');
                 const data = await res.json();
@@ -164,7 +192,6 @@
                     link.textContent = 'Download';
                     link.addEventListener('click', (e) => { e.preventDefault(); openExternal(data.url); });
                     updStatus.append(`Version ${data.latest} is available! `, link);
-                    updStatus.append(' — the desktop app also offers this update on launch.');
                 } else {
                     updStatus.textContent = `You're on the latest version (${data.current}).`;
                     updStatus.className = 'update-status update-ok';
@@ -957,7 +984,11 @@
 
     // --- Sidebar Navigation ---
     function initSidebar() {
-        document.querySelectorAll('.nav-item').forEach((item) => {
+        // The About entry opens a dialog; it is not a tab
+        document.getElementById('nav-about').addEventListener('click', () => {
+            document.getElementById('about-overlay').classList.remove('hidden');
+        });
+        document.querySelectorAll('.nav-item[data-tab]').forEach((item) => {
             item.addEventListener('click', () => {
                 document.querySelectorAll('.nav-item').forEach((n) => n.classList.remove('active'));
                 item.classList.add('active');

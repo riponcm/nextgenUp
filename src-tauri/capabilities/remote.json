@@ -1,9 +1,15 @@
 {
   "identifier": "remote-localhost",
-  "description": "Let the local server UI open native save dialogs",
+  "description": "Let the local server UI open native save dialogs and install updates",
   "remote": {
     "urls": ["http://127.0.0.1:18790"]
   },
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:default"]
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    "allow-update-check",
+    "allow-update-install",
+    "allow-update-progress"
+  ]
 }
