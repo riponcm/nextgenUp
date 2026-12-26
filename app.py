@@ -20,7 +20,7 @@ from flask import Flask, Response, jsonify, render_template, request, send_file
 import paths
 import userfiles
 
-VERSION = '1.3.0'
+VERSION = '1.4.0'
 
 try:
     import ai_engine

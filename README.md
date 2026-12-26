@@ -286,8 +286,8 @@ nextgenup-server.spec      PyInstaller build for the bundled server
 Releases are built by GitHub Actions. Bump the version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, and `app.py`, then:
 
 ```bash
-git tag v1.3.0
-git push origin v1.3.0
+git tag v1.4.0
+git push origin v1.4.0
 ```
 
 Installers for macOS (Intel and Apple Silicon), Windows x64, and Linux are compiled, code signed, signed for auto-update, and attached to the GitHub release automatically. A final step renames the installers to OS-friendly names and moves the auto-update packages to a separate `updater-packages` release. Existing installations pick the update up on next launch.
