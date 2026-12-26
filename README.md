@@ -73,7 +73,7 @@ Excellent tools all around — NextGenUp's niche is covering **images, audio, vi
 | **Android** | [NextGenUp on Google Play](https://play.google.com/store/apps/details?id=org.matily.nextgenup) | Make it 4K, Vocal splitter, Clean audio, Photo upscale and Old photo, all on the phone. Updates come through Google Play |
 | **iPhone / iPad** | Coming soon | |
 
-Every installer is fully self-contained — the AI engine, FFmpeg, and the upscaling models are bundled. Install, open, upscale. The app checks for updates on launch and installs them with one click (signed releases).
+Every installer is fully self-contained — the AI engine, FFmpeg, and the upscaling models are bundled. Install, open, upscale. When a new version is out, the app offers it in a bar, downloads it with a progress bar, and restarts by itself (signed releases).
 
 Releases are code signed. The Windows installers are signed with Azure Artifact Signing, and the Mac apps are signed with a Developer ID and notarized by Apple. The first time you open the Mac app, macOS asks "Are you sure you want to open it?" for any app downloaded from the Internet. Click **Open**.
 
@@ -134,7 +134,7 @@ codesign --force --deep --sign - /Applications/NextGenUp.app
 </p>
 
 <p align="center">
-  <img src="assets/screens/mastering.png" alt="Mastering: live spectrum of the original and the master, loudness meters, and four knobs for Tone, Smooth, Punch and Loudness" width="860">
+  <img src="assets/screens/mastering.png" alt="Mastering: live spectrum of the original and the master, loudness meters, a big Original / Mastered switch, and four knobs for Tone, Smooth, Punch and Loudness" width="860">
 </p>
 
 <p align="center">
@@ -168,7 +168,7 @@ codesign --force --deep --sign - /Applications/NextGenUp.app
 | Old Photo Restore | DDColor colorizes black-and-white photos; combine with face restoration and detail enhancement in one pass |
 | Vocal Remover | MDX-Net (Kim Vocal 2) splits any song into vocals and instrumental — karaoke tracks, acapellas, samples — with per-stem preview and zip export |
 | Noise Remover (audio) | DeepFilterNet3 speech enhancement, the same engine as the official DeepFilterNet — podcasts, voice memos, interviews |
-| Mastering | Pick a style (Natural, Balanced, Loud) and it is mastered. Four knobs — Tone, Smooth, Punch, Loudness — change the sound while it plays, with a live spectrum, meters, and an equally loud Original/Master switch. Smooth softens harsh highs only at the moments they happen |
+| Mastering | Pick a style (Natural, Balanced, Loud) and it is mastered. Four knobs — Tone, Smooth, Punch, Loudness — change the sound while it plays, with a live spectrum and meters. A big Original / Mastered switch (A and B keys) compares both at real loudness, or equally loud if you want to judge the tone alone. Smooth softens harsh highs only at the moments they happen. The brighter sound of version 1.3 is still there as the Classic style |
 | Tag Editor | View, strip, or replace MP3/WAV metadata losslessly; the audio is verified bit-for-bit identical |
 | Video upscaling | Basic (FFmpeg Lanczos + CAS sharpening) and Pro (Real-ESRGAN, frame by frame), single or bulk |
 | Video Tools | Remove noise, music, or voice from a video's audio track (picture untouched), compress to a target size (Discord, email, WhatsApp presets), make GIFs |
@@ -182,7 +182,7 @@ codesign --force --deep --sign - /Applications/NextGenUp.app
 | Saved files folder | The desktop app saves every finished result into one folder you choose (default: Documents/NextGenUp) the moment it finishes, even if the window is closed. Names never overwrite earlier files |
 | Storage cleaner | One header button shows the leftover working files the app keeps and removes them in one click. AI models and unsaved results are never touched without asking |
 | Long jobs stay safe | The computer is kept awake while a job runs and the app asks before closing in the middle of one |
-| Auto-updates | Desktop app updates itself from GitHub releases (cryptographically signed) |
+| Auto-updates | The desktop app downloads and installs new versions by itself, with the progress shown in the app (cryptographically signed) |
 
 ## How to use
 
@@ -274,6 +274,7 @@ static/js/tools-app.js     Denoise/deblur, Magic Eraser, and Old Photo Restore c
 static/js/audio-app.js     Vocal Remover, Noise Remover, Tag Editor controllers
 static/js/mastering-*.js   Mastering: engine, screen, live audio, background worker
 static/js/vtools-app.js    Video Tools controller
+static/js/update-app.js    Update bar of the desktop app: offer, progress, restart
 static/js/vendor/          ReMaster tag-surgery core and WAV writer
 static/js/pro-worker.js    ONNX inference worker (tiling, WebGPU/WASM)
 src-tauri/                 Desktop shell (Tauri 2): sidecar, auto-updater
@@ -335,7 +336,7 @@ Yes. NextGenUp's Vocal Remover uses MDX-Net (Kim Vocal 2), one of the best-rated
 Open Noise Remover and drop the file. NextGenUp runs DeepFilterNet3, the same speech-enhancement engine as the official DeepFilterNet project (its output is numerically identical), so hiss, fan noise, traffic, and room tone are removed while the voice stays natural. Video Tools does the same for a video's audio track without re-encoding the picture.
 
 **Can NextGenUp master a song automatically?**
-Yes. Drop a song in, pick Natural, Balanced or Loud, and save. The engine leaves the tone alone when it is already in a healthy range, softens harsh highs only when they happen, adds gentle compression, and reaches the loudness target through a true-peak limiter that stays at or below -1 dB. At the end it compares the result with your original at equal loudness and pulls the highs back if they came out more than 1 dB harsher. Tone, Smooth, Punch and Loudness knobs change the sound live while it plays, and "Only what Smooth removes" lets you hear exactly what is taken out. It runs entirely in the app window; nothing is uploaded. Output is 24-bit WAV.
+Yes. Drop a song in, pick Natural, Balanced or Loud, and save. (Classic gives you the brighter sound of version 1.3 instead.) The engine leaves the tone alone when it is already in a healthy range, softens harsh highs only when they happen, adds gentle compression, and reaches the loudness target through a true-peak limiter that stays at or below -1 dB. At the end it compares the result with your original at equal loudness and pulls the highs back if they came out more than 1 dB harsher. Tone, Smooth, Punch and Loudness knobs change the sound live while it plays, the Original / Mastered switch lets you compare at any moment, and "Hear only what Smooth removes" plays exactly what is taken out. It runs entirely in the app window; nothing is uploaded. Output is 24-bit WAV.
 
 **How do I remove music from a video but keep the voice?**
 Video Tools → Remove Music. The audio track is separated with MDX-Net, the voice stem is kept, and it is remuxed with the original video stream — the picture is copied, not re-encoded. Remove Voice does the opposite (a karaoke video), and Remove Noise cleans the speech.
