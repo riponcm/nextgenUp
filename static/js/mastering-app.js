@@ -47,7 +47,7 @@
         worker: null, nextId: 1, calls: new Map(), song: 0, timer: 0, planning: false, again: false,
         ctx: null, node: null, buffer: null, source: null, inA: null, inD: null, outA: null, latency: 0,
         playing: false, startedAt: 0, offset: 0, listen: 0, matched: true, meters: null, bandsHz: null,
-        raf: 0, saving: false, done: null,
+        raf: 0, restTimer: 0, peaksSeen: [], saving: false, done: null,
     };
     const knobs = {};
 
@@ -244,7 +244,7 @@
             node = new AudioWorkletNode(ctx, 'mastering', {
                 outputChannelCount: [4], channelCount: count, channelCountMode: 'explicit', processorOptions: { count },
             });
-            node.port.onmessage = ({ data }) => { st.meters = data; };
+            node.port.onmessage = ({ data }) => meter(data);
         } else {
             // Older web views have no worklet: same engine, on the main thread
             node = ctx.createScriptProcessor(2048, count, 4);
@@ -254,7 +254,7 @@
                 const out = [0, 1, 2, 3].map((c) => o.getChannelData(c));
                 node.live.process(channels.map((_, c) => i.getChannelData(c)), out.slice(0, count), out.slice(2, 2 + count), i.length);
                 if (count === 1) { out[1].set(out[0]); out[3].set(out[2]); }
-                st.meters = node.live.meters();
+                meter(node.live.meters());
             };
         }
         if (st.ctx !== ctx) return;             // another song was opened meanwhile
@@ -276,6 +276,15 @@
         send();
     }
 
+    // Show the highest peak of the last two seconds, long enough to read
+    function meter(m) {
+        const now = performance.now();
+        st.peaksSeen = st.peaksSeen.filter((p) => now - p.at < 2000);
+        st.peaksSeen.push({ at: now, db: m.peakDb });
+        m.peakDb = Math.max(...st.peaksSeen.map((p) => p.db));
+        st.meters = m;
+    }
+
     const length = () => st.audio.channels[0].length / st.audio.sampleRate;
     const position = () => (st.playing ? clamp(st.offset + st.ctx.currentTime - st.startedAt - st.latency, 0, length()) : st.offset);
 
@@ -283,7 +292,7 @@
         const src = st.ctx.createBufferSource();
         src.buffer = st.buffer;
         src.connect(st.node); src.connect(st.inD);
-        src.onended = () => { if (st.source === src) { stopSource(); setPlaying(false); st.offset = 0; draw(); } };
+        src.onended = () => { if (st.source === src) { stopSource(); setPlaying(false); st.offset = 0; rest(); draw(); } };
         src.start(0, st.offset);
         st.source = src; st.startedAt = st.ctx.currentTime;
     }
@@ -299,7 +308,7 @@
         try {
             await openSound();
             if (song !== st.song || !st.node) return;
-            await st.ctx.resume();
+            if (st.ctx.state !== 'running') await st.ctx.resume();
         } catch (e) { showToast('Could not start playback: ' + e.message); return; }
         if (song !== st.song || st.playing) return;
         if (st.offset >= length() - 0.05) st.offset = 0;
@@ -315,8 +324,21 @@
         stopSource();
         setPlaying(false);
         st.offset = at;
-        st.ctx.suspend();
+        rest();
         draw();
+    }
+
+    // Paused for a while: give the audio device back. Not with suspend(),
+    // because on Linux (WebKitGTK) a suspended context never resumes.
+    function rest() {
+        clearTimeout(st.restTimer);
+        st.restTimer = setTimeout(() => { if (!st.playing) closeSound(); }, 30000);
+    }
+
+    function closeSound() {
+        clearTimeout(st.restTimer);
+        if (st.ctx) st.ctx.close();
+        Object.assign(st, { ctx: null, node: null, buffer: null, inD: null });
     }
 
     function setPlaying(on) {
@@ -490,8 +512,8 @@
         clearTimeout(st.timer);
         stopSource();
         setPlaying(false);
-        if (st.ctx) st.ctx.close();
-        Object.assign(st, { file: null, audio: null, before: null, peaks: null, plan: null, ctx: null, node: null, buffer: null, inA: null, inD: null, outA: null, meters: null, offset: 0, done: null });
+        closeSound();
+        Object.assign(st, { file: null, audio: null, before: null, peaks: null, plan: null, inA: null, outA: null, meters: null, peaksSeen: [], offset: 0, done: null });
         setListen(0);
         setStyle('balanced');
         drawNotes([]);

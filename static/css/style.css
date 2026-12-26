@@ -211,6 +211,20 @@ header {
     background: var(--bg-card);
 }
 
+/* Linux desktop app: while files are dragged, each zone's file input covers
+   the zone so WebKitGTK delivers the dropped files (see linux-drop.js). */
+.webkitgtk-drop .dropzone { position: relative; }
+.webkitgtk-drop.files-dragging .dropzone > input[type="file"] {
+    display: block !important;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    z-index: 5;
+    cursor: copy;
+}
+
 .dropzone:hover,
 .dropzone.drag-over {
     border-color: var(--accent);

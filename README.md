@@ -66,7 +66,7 @@ Excellent tools all around — NextGenUp's niche is covering **images, audio, vi
 | **Windows** 10 / 11 | [NextGenUp-Windows-Setup.exe](https://github.com/riponcm/nextgenUp/releases/latest/download/NextGenUp-Windows-Setup.exe) | Most users. Signed with a verified publisher. SmartScreen can still show a notice for a while, until downloads build its trust |
 | **Mac** with Apple Silicon (M1, M2, M3, M4) | [NextGenUp-Mac-AppleSilicon.dmg](https://github.com/riponcm/nextgenUp/releases/latest/download/NextGenUp-Mac-AppleSilicon.dmg) | Macs from 2020 onward. Not sure? Apple menu > About This Mac > "Chip" |
 | **Mac** with Intel | [NextGenUp-Mac-Intel.dmg](https://github.com/riponcm/nextgenUp/releases/latest/download/NextGenUp-Mac-Intel.dmg) | Macs from 2019 and earlier |
-| **Linux** | [NextGenUp-Linux.AppImage](https://github.com/riponcm/nextgenUp/releases/latest/download/NextGenUp-Linux.AppImage) | Any distribution. `chmod +x` then run. An RPM is also on the release page |
+| **Linux** | [NextGenUp-Linux.AppImage](https://github.com/riponcm/nextgenUp/releases/latest/download/NextGenUp-Linux.AppImage) | Any distribution. `chmod +x` then run. A .deb (Debian, Ubuntu, Mint) and an RPM are also on the release page |
 
 | Your phone | Get it | Notes |
 |---|---|---|
