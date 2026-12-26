@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use NextGenUp in your work, please cite it like this."
+type: software
+title: "NextGenUp: Free AI Photo, Audio and Video Studio"
+abstract: >-
+  Free, open-source desktop app that upscales images and video, removes
+  backgrounds and objects, restores old photos, separates vocals, removes
+  noise and masters audio, entirely on the user's own computer.
+authors:
+  - given-names: Ripon Chandra
+    family-names: Malo
+    affiliation: Matily
+version: 1.3.0
+date-released: "2026-10-31"
+license: MIT
+repository-code: "https://github.com/riponcm/nextgenUp"
+keywords:
+  - image upscaling
+  - video upscaling
+  - vocal separation
+  - audio mastering
+  - photo restoration
