@@ -102,7 +102,13 @@ jobs:
       - name: Download FFmpeg (Linux)
         if: startsWith(matrix.os, 'ubuntu')
         run: |
-          curl -L -o /tmp/ffmpeg.tar.xz "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz"
+          # The site sometimes answers with a web page instead of the file
+          for try in 1 2 3 4 5; do
+            curl -L -o /tmp/ffmpeg.tar.xz "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz" || true
+            xz -t /tmp/ffmpeg.tar.xz && break
+            echo "FFmpeg download $try was not a valid archive"
+            sleep 20
+          done
           tar -xf /tmp/ffmpeg.tar.xz -C /tmp
           FFDIR=$(find /tmp -maxdepth 1 -type d -name "ffmpeg-*-static" | head -1)
           # Prefixed names: deb/rpm install sidecars into /usr/bin, where a
