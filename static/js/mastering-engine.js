@@ -24,7 +24,7 @@
     const STYLES = {
         natural: { tone: 0, smooth: 30, punch: 20, lufs: -16 },
         balanced: { tone: 0, smooth: 40, punch: 50, lufs: -14 },
-        loud: { tone: 10, smooth: 55, punch: 60, lufs: -10 },
+        loud: { tone: 5, smooth: 55, punch: 60, lufs: -10 },
     };
     const CEILING_DB = -1;        // true peak, what streaming services ask for
     const MAX_LIMITER_DB = 4;     // more limiting than this audibly flattens a song
@@ -416,7 +416,14 @@
         const k = Math.exp(-1 / (fs * 0.01)), at = Math.exp(-1 / (fs * 0.03)), rl = Math.exp(-1 / (fs * 0.2)), knee = 8;
         let e = 0, g = 0, slope = 0, threshold = 0;
         return {
-            set(amount, thresholdDb) { slope = 1 - 1 / (1 + amount / 100); threshold = Number.isFinite(thresholdDb) ? thresholdDb : 200; },
+            // Up to half way it is gentle glue (1.5:1 on the loudest quarter).
+            // Past that it grips more of the song, and harder, up to 4:1, so
+            // the top half of the knob is plain to hear.
+            set(amount, thresholdDb) {
+                const extra = Math.max(0, amount - 50) / 50, ratio = amount <= 50 ? 1 + amount / 100 : 1.5 + 2.5 * extra;
+                slope = 1 - 1 / ratio;
+                threshold = Number.isFinite(thresholdDb) ? thresholdDb - 6 * extra : 200;
+            },
             get gr() { return g; },
             // sum of the gain reduction, for averages; `levels` collects the detector instead of compressing
             process(chs, n, levels, every) {
@@ -577,7 +584,7 @@
 
     // EQ the listener asked for: [type, Hz, dB, Q]
     const chosenEq = (s) => [
-        ['low', 200, -s.tone * 0.021], ['high', 3500, s.tone * 0.03],
+        ['low', 200, -s.tone * 0.04], ['high', 3500, s.tone * 0.055],
         ['low', 90, s.bass], ['high', 9000, s.treble],
     ];
     const autoEq = (moves) => ZONES.map((z) => {
@@ -740,7 +747,7 @@
 
         const run = (st) => {
             if (st.type !== 'highpass' && st.now !== st.goal) {
-                st.now += (st.goal - st.now) * 0.15;
+                st.now += (st.goal - st.now) * 0.05;       // small steps: a fast turn of a knob must not click
                 if (Math.abs(st.goal - st.now) < 0.01) st.now = st.goal;
                 st.k = Math.abs(st.now) < 0.005 || st.f >= fs * 0.45 ? null : biquad(st.type, fs, st.f, st.now, st.q);
                 if (!st.k) for (const z of st.z) z[0] = z[1] = 0;
