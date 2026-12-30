@@ -33,7 +33,7 @@ A [matily.org](https://matily.org) product. Free and open source under the MIT l
 <p align="center"><sub>Free, no account, no watermark · Not sure which Mac? Apple menu → About This Mac · <a href="https://github.com/riponcm/nextgenUp/releases/latest">Release notes</a> · <a href="#download">Install notes</a> · <a href="https://discord.com/invite/sPc55HFsJ5">Help on Discord</a></sub></p>
 
 <p align="center">
-  <img src="assets/share-card.svg" alt="Enjoying NextGenUp? Share it. If this software helped you, share the link on X, Reddit, LinkedIn or wherever you hang out. Every share motivates me to keep supporting it and to build new ideas. My health is not good these days, so please keep me in your prayers. Thank you for using NextGenUp. Enjoy, guys! Ripon, maker of NextGenUp." width="820">
+  <img src="assets/share-card.svg" alt="Enjoying NextGenUp? Share it. If this software helped you, share the link on X, Reddit, LinkedIn or wherever you hang out. Every share motivates me to keep supporting it and to build new ideas. Thank you for using NextGenUp. Enjoy, guys! Ripon, maker of NextGenUp." width="820">
 </p>
 
 ## Why NextGenUp

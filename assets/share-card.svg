@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="340" viewBox="0 0 820 340" role="img" aria-labelledby="sc-t sc-d">
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="310" viewBox="0 0 820 310" role="img" aria-labelledby="sc-t sc-d">
   <title id="sc-t">Enjoying NextGenUp? Share it.</title>
-  <desc id="sc-d">If this software helped you, share the link on X, Reddit, LinkedIn or wherever you hang out. Every share motivates me to keep supporting it and to build new ideas. My health is not good these days, so please keep me in your prayers. Thank you for using NextGenUp. Enjoy, guys! Ripon, maker of NextGenUp.</desc>
+  <desc id="sc-d">If this software helped you, share the link on X, Reddit, LinkedIn or wherever you hang out. Every share motivates me to keep supporting it and to build new ideas. Thank you for using NextGenUp. Enjoy, guys! Ripon, maker of NextGenUp.</desc>
   <defs>
     <linearGradient id="sc-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a1436"/><stop offset="1" stop-color="#0e1a2a"/></linearGradient>
     <linearGradient id="sc-edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6c5ce7"/><stop offset="1" stop-color="#00cec9"/></linearGradient>
@@ -16,13 +16,13 @@
     .c2{animation-delay:1.2s}.c3{animation-delay:2.4s}.c4{animation-delay:3.6s}.c5{animation-delay:4.8s}
     @keyframes sc-beat{0%,60%,100%{transform:scale(1)}15%{transform:scale(1.16)}30%{transform:scale(1)}45%{transform:scale(1.1)}}
     @keyframes sc-ring{0%{transform:scale(.9);opacity:.6}100%{transform:scale(1.6);opacity:0}}
-    @keyframes sc-run{to{stroke-dashoffset:-2281}}
+    @keyframes sc-run{to{stroke-dashoffset:-2221}}
     @keyframes sc-lit{0%,26%,100%{opacity:.5}9%{opacity:1}}
     @media (prefers-reduced-motion:reduce){.beat,.ring,.shine,.chip{animation:none}.chip{opacity:.9}.shine{display:none}}
   </style>
-  <rect x="1" y="1" width="818" height="338" rx="18" fill="url(#sc-bg)" stroke="url(#sc-edge)" stroke-opacity="0.55" stroke-width="1.5"/>
-  <rect class="shine" x="1" y="1" width="818" height="338" rx="18" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="150 2131"/>
-  <g transform="translate(86 118)">
+  <rect x="1" y="1" width="818" height="308" rx="18" fill="url(#sc-bg)" stroke="url(#sc-edge)" stroke-opacity="0.55" stroke-width="1.5"/>
+  <rect class="shine" x="1" y="1" width="818" height="308" rx="18" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="150 2071"/>
+  <g transform="translate(86 112)">
     <circle class="ring" r="38" fill="none" stroke="#00cec9" stroke-width="1.5"/>
     <circle class="ring ring2" r="38" fill="none" stroke="#a29bfe" stroke-width="1.5"/>
     <circle r="38" fill="#261d52" stroke="url(#sc-edge)" stroke-opacity="0.7"/>
@@ -35,15 +35,14 @@
     <text x="152" y="166">me to keep supporting it and to build new ideas.</text>
   </g>
   <g fill="#b4aee6" font-size="17">
-    <text x="152" y="204">My health is not good these days, so please keep me in your</text>
-    <text x="152" y="229">prayers. Thank you for using NextGenUp. Enjoy, guys!</text>
+    <text x="152" y="203">Thank you for using NextGenUp. Enjoy, guys!</text>
   </g>
-  <text x="152" y="261" fill="#7fe3de" font-size="16" font-weight="600">Ripon, maker of NextGenUp</text>
+  <text x="152" y="233" fill="#7fe3de" font-size="16" font-weight="600">Ripon, maker of NextGenUp</text>
   <g font-size="14" font-weight="600" fill="#ffffff" text-anchor="middle">
-    <g class="chip"><rect x="152" y="282" width="46" height="30" rx="15" fill="#6c5ce7" fill-opacity="0.35" stroke="#a29bfe"/><text x="175" y="302">X</text></g>
-    <g class="chip c2"><rect x="208" y="282" width="78" height="30" rx="15" fill="#6c5ce7" fill-opacity="0.35" stroke="#a29bfe"/><text x="247" y="302">Reddit</text></g>
-    <g class="chip c3"><rect x="296" y="282" width="92" height="30" rx="15" fill="#6c5ce7" fill-opacity="0.35" stroke="#a29bfe"/><text x="342" y="302">LinkedIn</text></g>
-    <g class="chip c4"><rect x="398" y="282" width="100" height="30" rx="15" fill="#6c5ce7" fill-opacity="0.35" stroke="#a29bfe"/><text x="448" y="302">Facebook</text></g>
-    <g class="chip c5"><rect x="508" y="282" width="106" height="30" rx="15" fill="#6c5ce7" fill-opacity="0.35" stroke="#a29bfe"/><text x="561" y="302">WhatsApp</text></g>
+    <g class="chip"><rect x="152" y="254" width="46" height="30" rx="15" fill="#6c5ce7" fill-opacity="0.35" stroke="#a29bfe"/><text x="175" y="274">X</text></g>
+    <g class="chip c2"><rect x="208" y="254" width="78" height="30" rx="15" fill="#6c5ce7" fill-opacity="0.35" stroke="#a29bfe"/><text x="247" y="274">Reddit</text></g>
+    <g class="chip c3"><rect x="296" y="254" width="92" height="30" rx="15" fill="#6c5ce7" fill-opacity="0.35" stroke="#a29bfe"/><text x="342" y="274">LinkedIn</text></g>
+    <g class="chip c4"><rect x="398" y="254" width="100" height="30" rx="15" fill="#6c5ce7" fill-opacity="0.35" stroke="#a29bfe"/><text x="448" y="274">Facebook</text></g>
+    <g class="chip c5"><rect x="508" y="254" width="106" height="30" rx="15" fill="#6c5ce7" fill-opacity="0.35" stroke="#a29bfe"/><text x="561" y="274">WhatsApp</text></g>
   </g>
 </svg>
